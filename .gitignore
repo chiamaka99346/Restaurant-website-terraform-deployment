@@ -1,0 +1,87 @@
+# Environment variables
+.env
+
+# Terraform
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.backup
+terraform/.terraform.lock.hcl
+terraform/terraform.tfvars
+terraform/tfplan
+terraform/*.hcl
+
+# SSH keys
+*.pem
+*.key
+*.pub
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Logs
+*.log
+logs/
+
+# Docker
+.docker/
+
+# Backup files
+*.backup
+*.bak
+
+# Node modules (if any)
+node_modules/
+
+# Certificates
+certbot/
+letsencrypt/
+
+# Large media files (add specific extensions if needed)
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.zip
+*.tar.gz
+*.rar
+
+# Database files
+*.sql
+*.sqlite
+*.db
+
+# Compiled files
+*.pyc
+*.pyo
+__pycache__/
+*.class
+*.o
+*.so
+
+# Build directories
+build/
+dist/
+target/
+
+# Large vendor files - keep minimal bootstrap/vendor files
+# Uncomment if you want to exclude large vendor libraries
+# assets/vendor/bootstrap/
+# assets/vendor/aos/
+
+# Temporary files
+*.tmp
+*.temp
+*~
+
+# Git related
+.git/objects/pack/*.pack
+.git/objects/pack/*.idx

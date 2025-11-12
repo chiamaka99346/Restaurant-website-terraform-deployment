@@ -1,0 +1,14 @@
+.git
+.gitignore
+.env
+node_modules
+*.log
+.DS_Store
+Thumbs.db
+terraform/.terraform
+terraform/*.tfstate
+terraform/*.tfstate.backup
+terraform/.terraform.lock.hcl
+*.pem
+*.key
+README.md

@@ -1,0 +1,8 @@
+# Copy this file to terraform.tfvars and update with your values
+
+aws_region      = "us-east-1"
+instance_type   = "t3.micro"
+key_name        = "chiamaka-key"
+public_key_path = "~/.ssh/chiamaka-key.pub"
+domain_name     = "amakacloud.online"
+use_route53     = false  # Set to true if managing DNS with Route53
