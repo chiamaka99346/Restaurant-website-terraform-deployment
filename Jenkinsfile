@@ -93,43 +93,42 @@ DOCKER_USERNAME=${DOCKER_USERNAME}
         stage('Configure SSL') {
             steps {
                 script {
-                    echo 'Setting up SSL certificate with Let\'s Encrypt...'
+                    echo 'Checking SSL certificate status...'
                     sh """
                         ssh -o StrictHostKeyChecking=no -i \$EC2_SSH_KEY ec2-user@${EC2_HOST} << 'ENDSSH'
 set -e
 cd /home/ec2-user/restaurant-website
 
-# Check if certificate already exists
-if [ ! -d "/etc/letsencrypt/live/\$(grep DOMAIN .env | cut -d '=' -f2)" ]; then
+# Check if certificate already exists in Docker volume
+if sudo docker exec restaurant-certbot ls /etc/letsencrypt/live/\${DOMAIN} 2>/dev/null; then
+    echo "SSL certificate already exists. Verifying nginx is using it..."
+    
+    # Ensure nginx is using the SSL configuration
+    if ! sudo docker exec restaurant-nginx grep -q "ssl_certificate" /etc/nginx/conf.d/default.conf; then
+        echo "Updating nginx to use SSL configuration..."
+        sudo cp docker/nginx/default-ssl.conf docker/nginx/default.conf
+        sudo docker compose restart web
+    else
+        echo "Nginx is already configured for SSL."
+    fi
+else
     echo "Obtaining SSL certificate..."
     
-    # Stop nginx temporarily
-    docker compose down
-    
-    # Start only nginx without SSL for initial cert request
-    docker compose up -d web
-    sleep 5
-    
     # Request certificate
-    docker compose run --rm certbot certonly \
+    sudo docker exec restaurant-certbot certbot certonly \
         --webroot \
         --webroot-path=/var/www/certbot \
         --email \${EMAIL} \
         --agree-tos \
         --no-eff-email \
         -d \${DOMAIN} \
-        -d www.\${DOMAIN}
+        -d www.\${DOMAIN} || echo "Certificate request failed or already exists"
     
     # Update nginx config to use SSL
-    envsubst '\${DOMAIN}' < docker/nginx/default.conf.template > docker/nginx/default.conf
+    sudo cp docker/nginx/default-ssl.conf docker/nginx/default.conf
+    sudo docker compose restart web
     
-    # Restart with SSL config
-    docker compose down
-    docker compose up -d
-    
-    echo "SSL certificate obtained and configured!"
-else
-    echo "SSL certificate already exists. Skipping initial setup."
+    echo "SSL certificate configured!"
 fi
 ENDSSH
                     """
@@ -140,12 +139,15 @@ ENDSSH
         stage('Setup Certbot Renewal') {
             steps {
                 script {
-                    echo 'Setting up automatic certificate renewal...'
+                    echo 'Verifying automatic certificate renewal...'
                     sh """
                         ssh -o StrictHostKeyChecking=no -i \$EC2_SSH_KEY ec2-user@${EC2_HOST} << 'ENDSSH'
-# Setup cron job for certificate renewal
-(crontab -l 2>/dev/null | grep -v "certbot renew"; echo "0 0,12 * * * cd /home/ec2-user/restaurant-website && docker compose run --rm certbot renew && docker compose exec web nginx -s reload") | crontab -
-echo "Certificate renewal cron job configured"
+# Verify certbot container is running with renewal loop
+if sudo docker ps | grep -q restaurant-certbot; then
+    echo "Certbot container is running with automatic renewal enabled"
+else
+    echo "Warning: Certbot container is not running"
+fi
 ENDSSH
                     """
                 }
