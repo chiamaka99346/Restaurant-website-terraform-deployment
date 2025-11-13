@@ -98,38 +98,51 @@ DOCKER_USERNAME=${DOCKER_USERNAME}
                         ssh -o StrictHostKeyChecking=no -i \$EC2_SSH_KEY ec2-user@${EC2_HOST} << 'ENDSSH'
 set -e
 cd /home/ec2-user/restaurant-website
+source .env
 
 # Check if certificate already exists in Docker volume
-if sudo docker exec restaurant-certbot ls /etc/letsencrypt/live/\${DOMAIN} 2>/dev/null; then
-    echo "SSL certificate already exists. Verifying nginx is using it..."
+CERT_EXISTS=\$(sudo docker exec restaurant-certbot ls /etc/letsencrypt/live/\${DOMAIN}/fullchain.pem 2>/dev/null && echo "yes" || echo "no")
+
+if [ "\$CERT_EXISTS" = "yes" ]; then
+    echo "✓ SSL certificate already exists for \${DOMAIN}"
     
-    # Ensure nginx is using the SSL configuration
-    if ! sudo docker exec restaurant-nginx grep -q "ssl_certificate" /etc/nginx/conf.d/default.conf; then
+    # Check if nginx is using SSL configuration
+    NGINX_SSL=\$(sudo docker exec restaurant-nginx grep -q "ssl_certificate" /etc/nginx/conf.d/default.conf 2>/dev/null && echo "yes" || echo "no")
+    
+    if [ "\$NGINX_SSL" = "yes" ]; then
+        echo "✓ Nginx is already configured for SSL"
+    else
         echo "Updating nginx to use SSL configuration..."
         sudo cp docker/nginx/default-ssl.conf docker/nginx/default.conf
-        sudo docker compose restart web
-    else
-        echo "Nginx is already configured for SSL."
+        sudo docker exec restaurant-nginx nginx -s reload
+        echo "✓ Nginx updated to use SSL"
     fi
 else
-    echo "Obtaining SSL certificate..."
+    echo "Obtaining new SSL certificate..."
     
-    # Request certificate
+    # Request certificate using existing running containers
     sudo docker exec restaurant-certbot certbot certonly \
         --webroot \
         --webroot-path=/var/www/certbot \
         --email \${EMAIL} \
         --agree-tos \
         --no-eff-email \
+        --non-interactive \
         -d \${DOMAIN} \
-        -d www.\${DOMAIN} || echo "Certificate request failed or already exists"
+        -d www.\${DOMAIN}
     
-    # Update nginx config to use SSL
-    sudo cp docker/nginx/default-ssl.conf docker/nginx/default.conf
-    sudo docker compose restart web
-    
-    echo "SSL certificate configured!"
+    if [ \$? -eq 0 ]; then
+        echo "✓ SSL certificate obtained successfully"
+        # Update nginx config to use SSL
+        sudo cp docker/nginx/default-ssl.conf docker/nginx/default.conf
+        sudo docker exec restaurant-nginx nginx -s reload
+        echo "✓ Nginx configured to use SSL"
+    else
+        echo "⚠ Certificate request failed or certificate already exists"
+    fi
 fi
+
+echo "SSL configuration complete!"
 ENDSSH
                     """
                 }
